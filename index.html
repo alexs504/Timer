@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timer della scatola misteriosa</title>
+<style>
+  :root { --bg: #F4F1EA; --ink: #1F2A36; --blue: #1F4E79; --ok: #2E9E5B; --warn: #E8A317; --end: #D64545; }
+  * { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--ink); font-family: "Arial Rounded MT Bold", "Nunito", "Verdana", sans-serif; text-transform: uppercase;
+         display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; overflow: hidden; }
+  h1 { margin: 0; color: var(--blue); font-size: clamp(24px, 4.2vh, 46px); }
+  #turno { font-size: clamp(20px, 3.4vh, 36px); font-weight: bold; color: #6B6355; display: flex; align-items: center; gap: 14px; }
+  #turno button { width: 54px; height: 54px; padding: 0; font-size: 30px; }
+  #wrap { position: relative; width: min(58vh, 80vw); height: min(58vh, 80vw); cursor: pointer; }
+  svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  circle { fill: none; stroke-width: 9; }
+  #track { stroke: #E2DCCF; }
+  #arc { stroke: var(--ok); stroke-linecap: round; transition: stroke .3s; }
+  #num { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: bold; color: var(--ink);
+         font-size: min(30vh, 42vw); line-height: 1; }
+  #num.small { font-size: min(9vh, 12vw); color: var(--end); text-align: center; }
+  #hint { font-size: clamp(18px, 3vh, 32px); font-weight: bold; min-height: 1.3em; text-align: center; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+  button { font: inherit; text-transform: uppercase; font-weight: bold; font-size: clamp(18px, 2.8vh, 30px); border: none; border-radius: 16px;
+           padding: 1.4vh 3vh; cursor: pointer; background: #E4ECF4; color: var(--blue); }
+  button:active { transform: translateY(2px); }
+  #go { background: var(--ok); color: #fff; min-width: 34vh; }
+  .sel { background: #FFE9A8 !important; color: #6B4E00 !important; }
+  body.end { animation: flash .5s 3; }
+  @keyframes flash { 50% { background: #FCE3E3; } }
+</style>
+</head>
+<body>
+  <h1>🔍 LA SCATOLA MISTERIOSA</h1>
+  <div id="turno"><button id="meno">−</button><span id="tlab">TURNO 1</span><button id="piu">+</button></div>
+  <div id="wrap" title="Tocca per partire">
+    <svg viewBox="0 0 200 200"><circle id="track" cx="100" cy="100" r="90"/><circle id="arc" cx="100" cy="100" r="90"/></svg>
+    <div id="num">30</div>
+  </div>
+  <div id="hint">TOCCA IL CERCHIO O PREMI LA BARRA SPAZIATRICE</div>
+  <div class="row">
+    <button id="go">▶ VIA!</button>
+    <button id="reset">↺ DA CAPO</button>
+    <button class="dur sel" data-s="30">30 SECONDI</button>
+    <button class="dur" data-s="20">20 SECONDI</button>
+    <button id="snd">🔊 SUONI: SÌ</button>
+  </div>
+<script>
+const arc = document.getElementById('arc'), num = document.getElementById('num'), hint = document.getElementById('hint');
+const C = 2 * Math.PI * 90; arc.style.strokeDasharray = C;
+let dur = 30, left = 30, timer = null, endAt = 0, turno = 1, sound = true, ac = null;
+
+function tone(f, d, when = 0, vol = .25, type = 'sine') {
+  if (!sound) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + when;
+    o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + d);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d);
+  } catch (e) {}
+}
+function show() {
+  const s = Math.ceil(left);
+  num.className = ''; num.textContent = s;
+  arc.style.strokeDashoffset = C * (1 - left / dur);
+  arc.style.stroke = left <= 5 ? 'var(--end)' : left <= 10 ? 'var(--warn)' : 'var(--ok)';
+}
+function tick() {
+  const prev = Math.ceil(left);
+  left = Math.max(0, (endAt - performance.now()) / 1000);
+  if (Math.ceil(left) !== prev && left > 0) tone(Math.ceil(left) <= 5 ? 880 : 600, .07, 0, .12, 'triangle');
+  show();
+  if (left <= 0) finish();
+}
+function start() {
+  if (timer) return;
+  if (left <= 0) left = dur;
+  endAt = performance.now() + left * 1000;
+  timer = setInterval(tick, 100);
+  document.getElementById('go').textContent = '⏸ PAUSA';
+  hint.textContent = 'CONTIAMO INSIEME!';
+  tone(660, .15);
+}
+function pause() {
+  clearInterval(timer); timer = null;
+  document.getElementById('go').textContent = '▶ CONTINUA';
+  hint.textContent = 'IN PAUSA';
+}
+function finish() {
+  clearInterval(timer); timer = null;
+  num.className = 'small'; num.textContent = 'MANI FUORI!';
+  arc.style.strokeDashoffset = C; hint.textContent = 'CERCHIA E DISEGNA. TOCCA PER IL PROSSIMO TURNO';
+  document.getElementById('go').textContent = '▶ PROSSIMO';
+  document.body.classList.remove('end'); void document.body.offsetWidth; document.body.classList.add('end');
+  [784, 659, 523].forEach((f, i) => tone(f, .35, i * .18, .3));
+}
+function next() {
+  turno++; document.getElementById('tlab').textContent = 'TURNO ' + turno;
+  left = dur; show(); hint.textContent = 'MANI PRONTE?'; start();
+}
+function toggle() {
+  if (timer) pause();
+  else if (num.classList.contains('small')) next();
+  else start();
+}
+function reset() {
+  clearInterval(timer); timer = null; left = dur; show();
+  document.getElementById('go').textContent = '▶ VIA!'; hint.textContent = 'TOCCA IL CERCHIO O PREMI LA BARRA SPAZIATRICE';
+}
+document.getElementById('wrap').onclick = toggle;
+document.getElementById('go').onclick = toggle;
+document.getElementById('reset').onclick = reset;
+document.querySelectorAll('.dur').forEach(b => b.onclick = () => {
+  dur = +b.dataset.s; document.querySelectorAll('.dur').forEach(x => x.classList.toggle('sel', x === b)); reset();
+});
+document.getElementById('meno').onclick = () => { turno = Math.max(1, turno - 1); document.getElementById('tlab').textContent = 'TURNO ' + turno; };
+document.getElementById('piu').onclick = () => { turno++; document.getElementById('tlab').textContent = 'TURNO ' + turno; };
+document.getElementById('snd').onclick = e => { sound = !sound; e.target.textContent = sound ? '🔊 SUONI: SÌ' : '🔇 SUONI: NO'; };
+document.addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); toggle(); } });
+show();
+</script>
+</body>
+</html>
